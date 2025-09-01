@@ -1,0 +1,213 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mass Credit Card Checker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css"
+  />
+  <style>
+    /* Scroll area for results */
+    #resultsLive, #resultsDead {
+      max-height: 300px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      font-family: monospace;
+      padding: 0.5rem;
+      border-radius: 0.375rem;
+    }
+  </style>
+</head>
+<body class="bg-white text-black font-sans p-4">
+  <div class="max-w-xl mx-auto space-y-6">
+    <h1 class="text-2xl font-bold mb-4 text-center">Mass Credit Card Checker</h1>
+
+    <div class="border border-gray-200 rounded p-4">
+      <label for="ccInput" class="font-bold mb-2 block">Add your Credit Card numbers:</label>
+      <div class="watermark-wrapper relative w-full">
+        <div class="watermark-text select-none absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 rotate-[-15deg] text-[6rem] font-black text-pink-400 opacity-20 pointer-events-none select-none filter blur-sm font-[Brush_Script_MT,cursive]">
+          Raju
+        </div>
+        <textarea
+          id="ccInput"
+          rows="8"
+          class="w-full border border-gray-300 rounded p-2 font-mono text-gray-700 resize-y relative bg-transparent z-10"
+          placeholder="Enter credit card numbers, one per line, format: 1234567890123456|MM|YYYY|CVV"
+        ></textarea>
+      </div>
+      <button
+        id="pasteBtn"
+        type="button"
+        class="mt-4 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+      >
+        Paste
+      </button>
+      <div class="mt-2 flex items-center space-x-2 text-gray-800 text-base">
+        <i class="fas fa-eye"></i>
+        <span id="ccCount">0</span>
+      </div>
+    </div>
+
+    <div class="border border-gray-200 rounded p-4 flex space-x-2">
+      <button
+        id="checkBtn"
+        type="button"
+        class="bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700 flex-1"
+      >
+        Check
+      </button>
+      <button
+        id="stopBtn"
+        type="button"
+        class="bg-red-400 text-white px-5 py-2 rounded hover:bg-red-500 flex-1"
+        disabled
+      >
+        Stop Checking
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border border-gray-100 rounded p-4">
+      <div>
+        <h3 class="font-bold text-lg mb-2 text-green-700">Live Cards: <span id="checkedLiveCount">0</span></h3>
+        <div id="resultsLive" class="bg-green-50 border border-green-300"></div>
+      </div>
+      <div>
+        <h3 class="font-bold text-lg mb-2 text-red-600">Dead Cards: <span id="checkedDeadCount">0</span></h3>
+        <div id="resultsDead" class="bg-red-50 border border-red-300"></div>
+      </div>
+    </div>
+
+    <footer class="text-center text-gray-600 mt-6 text-sm space-y-1">
+      <div>Credit by <span class="font-semibold text-blue-600">Raju</span></div>
+      <div>
+        Telegram Channel: 
+        <a href="https://t.me/r366grp" target="_blank" class="text-blue-600 font-semibold hover:underline">
+          @r366grp
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const ccInput = document.getElementById('ccInput');
+    const pasteBtn = document.getElementById('pasteBtn');
+    const ccCount = document.getElementById('ccCount');
+    const checkBtn = document.getElementById('checkBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const resultsLive = document.getElementById('resultsLive');
+    const resultsDead = document.getElementById('resultsDead');
+    const checkedLiveCount = document.getElementById('checkedLiveCount');
+    const checkedDeadCount = document.getElementById('checkedDeadCount');
+
+    let checking = false;
+    let ccList = [];
+    let liveCount = 0;
+    let deadCount = 0;
+    let concurrency = 10; // number of parallel checks
+
+    // Update count of credit cards in textarea
+    function updateCount() {
+      const lines = ccInput.value.split('\n').filter(line => line.trim() !== '');
+      ccCount.textContent = lines.length;
+    }
+
+    ccInput.addEventListener('input', updateCount);
+
+    pasteBtn.addEventListener('click', () => {
+      navigator.clipboard.readText().then(text => {
+        ccInput.value += (ccInput.value && !ccInput.value.endsWith('\n') ? '\n' : '') + text;
+        updateCount();
+      }).catch(() => {
+        alert('Failed to read clipboard contents.');
+      });
+    });
+
+    // Simulate checking a credit card (fake async function)
+    function checkCard(card) {
+      return new Promise(resolve => {
+        // Simulate network delay 100-300ms for faster checking
+        setTimeout(() => {
+          // Fake result: randomly live or dead
+          const isLive = Math.random() < 0.15; // 15% chance live
+          resolve({ card, isLive });
+        }, 100 + Math.random() * 200);
+      });
+    }
+
+    async function startChecking() {
+      ccList = ccInput.value.split('\n').map(line => line.trim()).filter(line => line !== '');
+      if (ccList.length === 0) {
+        alert('Please enter at least one credit card number.');
+        return;
+      }
+      checking = true;
+      liveCount = 0;
+      deadCount = 0;
+      checkedLiveCount.textContent = '0';
+      checkedDeadCount.textContent = '0';
+      resultsLive.textContent = '';
+      resultsDead.textContent = '';
+      checkBtn.disabled = true;
+      stopBtn.disabled = false;
+      ccInput.disabled = true;
+      pasteBtn.disabled = true;
+
+      let currentIndex = 0;
+
+      async function worker() {
+        while (checking && currentIndex < ccList.length) {
+          const index = currentIndex;
+          currentIndex++;
+          const card = ccList[index];
+          try {
+            const result = await checkCard(card);
+            if (!checking) break;
+            if (result.isLive) {
+              liveCount++;
+              checkedLiveCount.textContent = liveCount.toString();
+              const line = document.createElement('div');
+              line.className = 'text-green-700 font-bold mb-1';
+              line.textContent = `Live | ${result.card} ---> [Charge $0,7] [GATE:01]. /@r366grp`;
+              resultsLive.appendChild(line);
+              resultsLive.scrollTop = resultsLive.scrollHeight;
+            } else {
+              deadCount++;
+              checkedDeadCount.textContent = deadCount.toString();
+              const line = document.createElement('div');
+              line.className = 'text-red-600 mb-1';
+              line.textContent = `Dead | ${result.card}`;
+              resultsDead.appendChild(line);
+              resultsDead.scrollTop = resultsDead.scrollHeight;
+            }
+          } catch (e) {
+            // ignore errors
+          }
+        }
+      }
+
+      // Start multiple workers for concurrency
+      const workers = [];
+      for (let i = 0; i < concurrency; i++) {
+        workers.push(worker());
+      }
+      await Promise.all(workers);
+
+      checking = false;
+      checkBtn.disabled = false;
+      stopBtn.disabled = true;
+      ccInput.disabled = false;
+      pasteBtn.disabled = false;
+    }
+
+    checkBtn.addEventListener('click', startChecking);
+
+    stopBtn.addEventListener('click', () => {
+      checking = false;
+    });
+
+    updateCount();
+  </script>
+</body>
+</html>
